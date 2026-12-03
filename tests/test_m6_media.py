@@ -333,6 +333,29 @@ def test_video_other_errors_are_not_retried():
     assert len(fake.posts()) == 1
 
 
+def test_video_400_unsupported_setting_is_dropped_and_retried():
+    """MiniMax Hailuo answers 400 'seed is not supported for this model'."""
+    class NoSeed(FakeTransport):
+        def __call__(self, method, url, headers, body, timeout):
+            if url.endswith("/videos") and method == "POST":
+                payload = json.loads(body)
+                self.calls.append((method, url, headers, payload))
+                if "seed" in payload:
+                    return 400, {"error": {"message": "seed is not supported for this model."}}
+                return 202, {"id": "gen-vid-1", "polling_url": "/api/v1/videos/gen-vid-1",
+                             "status": "pending"}
+            return super().__call__(method, url, headers, body, timeout)
+
+    fake = NoSeed()
+    data, info, warnings = v.make_video(client_with(fake), VIDEO, "walks", VIDEO_SETTINGS, [])
+    first, second = fake.posts()[0][3], fake.posts()[1][3]
+    assert len(fake.posts()) == 2 and "seed" in first and "seed" not in second
+    assert set(first) - set(second) == {"seed"}
+    assert info["seed"] is None and "seed" not in info["params_sent"]
+    assert any("retrying without: seed" in w for w in warnings)
+    assert data == FAKE_MP4
+
+
 def test_video_frames_the_model_does_not_list_are_not_sent():
     model = {**VIDEO, "supported_frame_images": ["first_frame"]}
     payload, info, warnings = v.video_payload(model, "p", VIDEO_SETTINGS,

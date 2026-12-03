@@ -71,13 +71,41 @@ NO_PROVIDER_HINT = ("No provider could serve this request. Check that the model 
                     "openrouter.ai allow its provider.")
 
 
+def unsupported_param(exc, payload):
+    """The optional setting a 400 error names as not supported (e.g. 'seed is not
+    supported for this model'), or None."""
+    text = str(exc).lower()
+    if exc.status != 400 or "not supported" not in text:
+        return None
+    return next((k for k in OPTIONAL if k in payload and k in text), None)
+
+
+def send_dropping_unsupported(client, payload, info, warnings, check_cancel):
+    """POST the job; when the server rejects an optional setting with 400 (no job is
+    created, nothing is charged), drop that setting and try again. Edits ``payload``."""
+    while True:
+        try:
+            return client.video(payload, check_cancel=check_cancel)
+        except OpenRouterError as exc:
+            key = unsupported_param(exc, payload)
+            if key is None:
+                raise
+            text = f"not supported by {payload['model']}, retrying without: {key}={payload.pop(key)}"
+            log.warning("[OpenRouter] %s", text)
+            warnings.append(text)
+            info["params"].pop(key, None)
+            info["params_sent"] = [k for k in info["params_sent"] if k != key]
+            if key == "seed":
+                info["seed"] = None
+
+
 def make_video(client, model_info, prompt, settings, frames, check_cancel=None):
     """Returns ``(mp4_bytes, info, warnings)``."""
     payload, info, warnings = video_payload(model_info, prompt, settings, frames)
     for text in warnings:  # logged before the request, so they also show when it fails
         log.warning("[OpenRouter] %s", text)
     try:
-        data, cost = client.video(payload, check_cancel=check_cancel)
+        data, cost = send_dropping_unsupported(client, payload, info, warnings, check_cancel)
     except OpenRouterError as exc:
         if exc.status != 404 or "endpoint" not in str(exc).lower():
             raise
