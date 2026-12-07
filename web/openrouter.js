@@ -3,7 +3,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-const NODES = ["OpenRouterGenerate", "OpenRouterSpeak", "OpenRouterVideo"];
+const NODES = ["OpenRouterGenerate", "OpenRouterSpeak", "OpenRouterVideo", "OpenRouterPromptWriter"];
 const shared = { balance: "Balance: not loaded", pending: null };
 
 function money(value, digits = 2) {
@@ -276,6 +276,80 @@ function reportWidget(node) {
     },
   };
 }
+
+// Prompt Writer node: the written prompt, word-wrapped to the node width.
+function wrapLines(ctx, text, width) {
+  const lines = [];
+  for (const para of String(text).split("\n")) {
+    let line = "";
+    for (const word of para.split(" ")) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(next).width > width) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function writtenPromptWidget(node) {
+  const text = () => node.openrouterPrompt || "Run to write the prompt.";
+  const measure = (width) => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = "12px sans-serif";
+    return wrapLines(ctx, text(), width - 30);
+  };
+  return {
+    name: "openrouter_written_prompt",
+    type: "openrouter_written_prompt",
+    value: "",
+    serialize: false,
+    options: { serialize: false },
+    computeSize(width) {
+      return [width, 16 * measure(width).length + 8];
+    },
+    draw(ctx, _node, width, y) {
+      ctx.save();
+      ctx.font = "12px sans-serif";
+      ctx.fillStyle = globalThis.LiteGraph?.WIDGET_TEXT_COLOR || "#ddd";
+      ctx.textAlign = "left";
+      wrapLines(ctx, text(), width - 30).forEach((line, i) =>
+        ctx.fillText(line, 15, y + 14 + 16 * i));
+      ctx.restore();
+    },
+  };
+}
+
+app.registerExtension({
+  name: "comfyui-openrouter.writer",
+  beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData.name !== "OpenRouterPromptWriter") return;
+    const onNodeCreated = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function () {
+      const r = onNodeCreated?.apply(this, arguments);
+      // New nodes keep their seed (same inputs = cached prompt, no new call).
+      // A loaded workflow restores its own saved value after this.
+      const control = this.widgets?.find((w) => w.name === "control_after_generate");
+      if (control) control.value = "fixed";
+      this.addCustomWidget(writtenPromptWidget(this));
+      return r;
+    };
+    const onExecuted = nodeType.prototype.onExecuted;
+    nodeType.prototype.onExecuted = function (message) {
+      onExecuted?.apply(this, arguments);
+      const text = message?.openrouter_prompt?.[0];
+      if (text) {
+        this.openrouterPrompt = text;
+        this.setSize([this.size[0], this.computeSize()[1]]);
+        redraw();
+      }
+    };
+  },
+});
 
 app.registerExtension({
   name: "comfyui-openrouter.report",

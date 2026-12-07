@@ -21,6 +21,7 @@ image can go on to any other node (here: background removal).*
 | Node | What it does |
 |---|---|
 | OpenRouter Prompt | Multiline prompt text → STRING (any other STRING node works too) |
+| OpenRouter Prompt Writer | Task + up to 4 images → a cheap vision model writes a medium-length prompt (STRING) |
 | OpenRouter Context | Project + person, typed once, wired to all Generate nodes of one person |
 | OpenRouter Generate | Prompt + up to 4 reference images + model → IMAGE; saves the file; shows cost and balance |
 | OpenRouter Speak | Text → speech (AUDIO); saves `.mp3` (or `.wav` for `pcm`) |
@@ -120,6 +121,18 @@ Add **OpenRouter Cost Report**, pick **group_by** and optionally **since**
 shown on the node and on its `report` output. It reads the `.json` recipes (and the
 metadata inside older PNGs that have no `.json`); files without a known cost (e.g.
 speech) are counted and marked "without cost".
+
+### Prompt Writer
+Write what you want in **task** (e.g. "full-body shot of this woman walking in a park,
+same face and dress"), connect your images to **ref_1** … **ref_4** and wire the
+**prompt** output into Generate or Video. A vision chat model looks at the images and
+writes one prompt of about 60–150 words. The **model** dropdown lists models that accept
+images, cheapest first (favorites on top). **instructions** is the brief the model gets;
+edit it to change how prompts are written. Images are shrunk to 1024 px before sending.
+The written prompt, its cost and your balance show on the node.
+Same task, images, model, instructions and **seed** → the saved prompt is reused, no new
+call (new nodes start with seed control "fixed"). Change the seed for another variant.
+Saved prompts live in `user\prompt_cache.json` (newest 500).
 
 ### Speech and video
 - **Speak**: pick a model from the dropdown. Leave **voice** empty for the model's

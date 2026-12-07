@@ -37,7 +37,7 @@ def model_choices(client=None, kind="image"):
     models, error = model_list.get_models(client, kind=kind)
     if error:
         log.warning("[OpenRouter] %s", error)
-    labels = model_list.dropdown(models, model_list.load_favorites())
+    labels = model_list.dropdown(models, model_list.load_favorites(), kind)
     return labels or [NO_MODELS]
 
 

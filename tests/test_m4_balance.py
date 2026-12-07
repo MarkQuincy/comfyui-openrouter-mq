@@ -58,9 +58,10 @@ def test_payload_never_contains_keys():
 
 def test_refresh_models_writes_all_caches(tmp_path):
     result = balance.refresh_models_payload(client(), cache_dir=tmp_path)
-    assert result == {"count": 4, "error": None}  # 2 image + 1 video + 1 speech
+    # 2 image + 1 video + 1 speech + 2 vision chat (the cache keeps all 4 listed)
+    assert result == {"count": 6, "error": None}
     for name, n in [("models_cache.json", 2), ("video_models_cache.json", 1),
-                    ("speech_models_cache.json", 1)]:
+                    ("speech_models_cache.json", 1), ("chat_models_cache.json", 4)]:
         assert len(json.loads((tmp_path / name).read_text(encoding="utf-8"))["data"]) == n
 
 

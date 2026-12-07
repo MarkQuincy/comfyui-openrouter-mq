@@ -196,6 +196,21 @@ class OpenRouterClient:
     def list_speech_models(self):
         return (self._request("GET", "/models?output_modalities=speech") or {}).get("data") or []
 
+    def list_chat_models(self):
+        """Text-output models (``GET /models``); the caller keeps the vision ones."""
+        return (self._request("GET", "/models") or {}).get("data") or []
+
+    def chat(self, payload):
+        """``POST /chat/completions``. Returns ``(text, cost)``."""
+        data = self._request("POST", "/chat/completions", payload) or {}
+        try:
+            text = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            text = None
+        if isinstance(text, list):  # some providers return content parts
+            text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
+        return (text or "").strip(), (data.get("usage") or {}).get("cost")
+
     def speech(self, payload):
         """``POST /audio/speech``; returns the raw audio bytes."""
         data = self._request("POST", "/audio/speech", payload)

@@ -34,6 +34,19 @@ FAKE_VIDEO_MODELS = [{"id": "fake/video-1", "created": 10,
                       "supported_durations": [4, 8], "supported_resolutions": ["720p"],
                       "supported_aspect_ratios": ["16:9", "9:16"]}]
 FAKE_SPEECH_MODELS = [{"id": "fake/tts-1", "created": 5}]
+FAKE_CHAT_MODELS = [
+    {"id": "fake/vision-pricey", "pricing": {"prompt": "0.00001", "completion": "0.00003"},
+     "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
+     "supported_parameters": ["max_tokens", "seed"]},
+    {"id": "fake/vision-cheap", "pricing": {"prompt": "0.0000001", "completion": "0.0000004"},
+     "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
+     "supported_parameters": ["max_tokens"]},
+    {"id": "fake/text-only-llm", "pricing": {"prompt": "0", "completion": "0"},
+     "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "openrouter/auto", "pricing": {"prompt": "-1", "completion": "-1"},
+     "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}},
+]
+FAKE_CHAT_ANSWER = '"A full-body photo of the same woman walking in a sunny park."'
 FAKE_MP3 = b"ID3fake-mp3-bytes"
 FAKE_MP4 = b"\x00\x00\x00\x18ftypmp42fake-video"
 
@@ -48,6 +61,7 @@ class FakeTransport:
         self.script = list(script)
         self.key = key or {"limit_remaining": 9.5}
         self.calls = []  # (method, url, headers, payload)
+        self.chat_answer = FAKE_CHAT_ANSWER
 
     def __call__(self, method, url, headers, body, timeout):
         payload = json.loads(body) if body else None
@@ -58,6 +72,11 @@ class FakeTransport:
             return 200, {"data": FAKE_VIDEO_MODELS}
         if url.endswith("/models?output_modalities=speech"):
             return 200, {"data": FAKE_SPEECH_MODELS}
+        if url.endswith("/api/v1/models"):
+            return 200, {"data": FAKE_CHAT_MODELS}
+        if url.endswith("/chat/completions"):
+            return 200, {"choices": [{"message": {"content": self.chat_answer}}],
+                         "usage": {"cost": 0.0002}}
         if url.endswith("/audio/speech"):
             return 200, FAKE_MP3 if payload["response_format"] == "mp3" else b"\x01\x00" * 4
         if url.endswith("/videos") and method == "POST":

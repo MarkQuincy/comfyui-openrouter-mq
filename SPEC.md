@@ -232,8 +232,30 @@ Check: tests with fake transport (speech bytes, video submit → poll → downlo
 failed job, unsupported values dropped, JSON recipes for all kinds).
 USER: one real speech and one real short video in ComfyUI.
 
+### M7 Prompt Writer (owner request, 2026-12-07)
+A cheap vision chat model looks at up to 4 images and a task and writes one
+medium-length prompt (about 60–150 words) for an image/video model.
+Docs: https://openrouter.ai/docs/api-reference/chat-completion
+- **OpenRouter Prompt Writer** node: `task` (multiline: what you want), widgets `model`,
+  `instructions` (multiline system prompt, pre-filled, editable), `seed` (a new seed =
+  a new variant). Optional `ref_1` … `ref_4` (IMAGE; a batch counts as several).
+  Outputs `prompt` (STRING) + `info`. Nothing is saved as a file.
+- Model list: `GET /models` filtered to `input_modalities` with `image` and
+  `output_modalities` with `text`; cache `user/chat_models_cache.json`, refreshed by
+  "refresh models". Dropdown: favorites first, then cheapest first
+  (`pricing.prompt + pricing.completion`), then id; models with a negative price
+  (routers) are left out. Labels as in Generate.
+- Request: `POST /chat/completions`, `messages` = system (`instructions`) + user
+  (task text, then the images as PNG data URLs, longest side shrunk to 1024 px),
+  `max_tokens` 1000, `seed` only if the model lists it. Answer = `choices[0].message.content`
+  (stripped, surrounding quotes removed); cost from `usage.cost` if present.
+- Cache `user/prompt_cache.json`: key = sha256 of model, instructions, task, seed and the
+  image pixel hashes. Same inputs → the saved prompt, no call, cost 0 (info says "cached").
+  Keeps the newest 500 entries.
+- On the node: last cost + balance (as Generate) and the written prompt text.
+Check: tests with fake transport (request shape, seed only when supported, cache hit
+makes no call, empty answer is an error, sort order). USER: one real run in ComfyUI.
+
 ### Later
 - "AI gate": a local agent (Ollama/Hermes via MCP) writes text into a chosen Prompt node.
 - Structured prompt (constant style block + changing person block).
-</content>
-</invoke>

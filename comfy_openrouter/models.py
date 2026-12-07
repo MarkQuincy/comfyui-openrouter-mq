@@ -88,8 +88,42 @@ def image_models(models):
     return [m for m in with_id(models) if outputs_images(m)]
 
 
+def price(model):
+    """``pricing.prompt + pricing.completion`` (USD per token); None if unknown."""
+    p = model.get("pricing") or {}
+    try:
+        return float(p.get("prompt") or 0) + float(p.get("completion") or 0)
+    except (TypeError, ValueError):
+        return None
+
+
+def vision_chat_models(models):
+    """Models that take images and answer with text; routers (negative price) left out."""
+    out = []
+    for m in with_id(models):
+        arch = m.get("architecture") or {}
+        p = price(m)
+        if ("image" in (arch.get("input_modalities") or [])
+                and "text" in (arch.get("output_modalities") or ["text"])
+                and (p is None or p >= 0)):
+            out.append(m)
+    return out
+
+
+def sort_by_price(models, favorites=()):
+    """Favorites first, then cheapest first (unknown price last), then id."""
+    favs = set(favorites)
+
+    def key(m):
+        p = price(m)
+        return (m["id"] not in favs, p is None, p or 0, m["id"])
+
+    return sorted(models, key=key)
+
+
 # kind -> (cache file, client method, filter)
 KINDS = {
+    "chat": (USER_DIR / "chat_models_cache.json", "list_chat_models", vision_chat_models),
     "image": (CACHE_FILE, "list_models", image_models),
     "video": (USER_DIR / "video_models_cache.json", "list_video_models", with_id),
     "speech": (USER_DIR / "speech_models_cache.json", "list_speech_models", with_id),
@@ -131,9 +165,10 @@ def id_from_label(text):
     return text.replace(" / ", "/", 1)
 
 
-def dropdown(models, favorites=()):
-    """Sorted dropdown labels for the Generate node."""
-    return [label(m["id"], favorites) for m in sort_models(models, favorites)]
+def dropdown(models, favorites=(), kind="image"):
+    """Sorted dropdown labels (chat models: cheapest first)."""
+    order = sort_by_price if kind == "chat" else sort_models
+    return [label(m["id"], favorites) for m in order(models, favorites)]
 
 
 def find_model(models, model_id):
