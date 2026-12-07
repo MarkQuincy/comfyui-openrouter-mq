@@ -10,6 +10,8 @@ HERE = Path(__file__).resolve().parent
 MODEL = "google / gemini-3-pro-image"  # change in the dropdown after loading
 SPEECH_MODEL = "openai / gpt-4o-mini-tts-2025-12-15"
 VIDEO_MODEL = "google / veo-3.1"
+WRITER_MODEL = "google / gemini-2.5-flash-lite"  # cheap vision chat model
+CHEAP_IMAGE_MODEL = "google / gemini-2.5-flash-image"
 
 # Widget order must match INPUT_TYPES (seed is followed by its "control after generate").
 GENERATE_INPUTS = [("prompt", "STRING"), ("context", "OR_CONTEXT"), ("ref_1", "IMAGE"),
@@ -61,6 +63,14 @@ class Workflow:
                           inputs=[("text", "STRING"), ("context", "OR_CONTEXT"),
                                   ("voice_sample", "AUDIO"), ("sample_text", "STRING")],
                           outputs=[("audio", "AUDIO"), ("info", "STRING")])
+
+    def writer(self, pos, task, model=WRITER_MODEL):
+        # instructions "" = the node's built-in brief (shown in full on a new node)
+        widgets = [task, model, "", 0, "fixed"]
+        return self._node("OpenRouterPromptWriter", pos, (400, 420), widgets,
+                          inputs=[("ref_1", "IMAGE"), ("ref_2", "IMAGE"),
+                                  ("ref_3", "IMAGE"), ("ref_4", "IMAGE")],
+                          outputs=[("prompt", "STRING"), ("info", "STRING")])
 
     def video(self, pos, name, model=VIDEO_MODEL):
         widgets = [model, "9:16", "720p", 0, "auto", 0, "randomize", name, ""]
@@ -232,6 +242,27 @@ def voice_clone_whisper():
     return w
 
 
+def prompt_writer():
+    w = Workflow()
+    w.note((40, 40), "Prompt Writer -> cheap image model.\n1. Load your photo.\n2. Write in "
+           "'task' what you want made from it.\n3. A cheap vision model looks at the photo "
+           "and writes a detailed prompt (shown on the node), Generate uses it.\n"
+           "instructions empty = the built-in brief; type your own to change the style.\n"
+           "Seed is 'fixed': Run again reuses the written prompt for free. Change the "
+           "Writer's seed for a new prompt. Pick cheap models in both dropdowns.",
+           size=(440, 240))
+    ctx = w.context((40, 320), "ProjectX", "Ivan Petrov")
+    ref = w.load_image((40, 460))
+    wr = w.writer((520, 40), "Full-body photo of this person walking in a sunny park, "
+                  "same face, hair and clothes, natural candid look.")
+    gen = w.generate((960, 40), "park", model=CHEAP_IMAGE_MODEL)
+    w.link(ref, 0, wr, "ref_1")
+    w.link(wr, 0, gen, "prompt")
+    w.link(ctx, 0, gen, "context")
+    w.link(ref, 0, gen, "ref_1")
+    return w
+
+
 EXAMPLES = {
     "01_single_person.json": single_person,
     "02_face_fullbody_tweak.json": face_fullbody_tweak,
@@ -240,6 +271,7 @@ EXAMPLES = {
     "05_speak.json": speak_text,
     "06_portrait_to_video.json": portrait_to_video,
     "07_voice_clone_whisper.json": voice_clone_whisper,
+    "08_prompt_writer.json": prompt_writer,
 }
 
 

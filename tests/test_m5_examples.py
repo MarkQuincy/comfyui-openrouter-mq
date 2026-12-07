@@ -45,7 +45,23 @@ def test_examples_exist():
     assert [f.name for f in FILES] == ["01_single_person.json", "02_face_fullbody_tweak.json",
                                        "03_four_variants.json", "04_model_comparison.json",
                                        "05_speak.json", "06_portrait_to_video.json",
-                                       "07_voice_clone_whisper.json"]
+                                       "07_voice_clone_whisper.json", "08_prompt_writer.json"]
+
+
+def test_prompt_writer_example(monkeypatch):
+    from comfy_openrouter import writer_node as w
+
+    monkeypatch.setattr(model_list, "get_models", lambda client=None, refresh=False, kind="image": ([], None))
+    monkeypatch.setattr(model_list, "load_favorites", lambda: [])
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert list(w.OpenRouterPromptWriter.INPUT_TYPES()["required"]) == \
+        ["task", "model", "instructions", "seed"]  # + seed control = 5 widgets
+    wf = json.loads((EXAMPLES / "08_prompt_writer.json").read_text(encoding="utf-8"))
+    (node,) = [n for n in wf["nodes"] if n["type"] == "OpenRouterPromptWriter"]
+    task, _model, _instructions, seed, control = node["widgets_values"]
+    assert task and isinstance(seed, int) and control == "fixed"
+    assert node["inputs"][0]["link"] is not None  # ref_1 connected
+    assert node["outputs"][0]["links"]  # prompt goes to Generate
 
 
 def test_files_match_generator():
