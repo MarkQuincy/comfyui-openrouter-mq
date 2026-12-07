@@ -74,7 +74,7 @@ def clean(text):
     return text
 
 
-def build_payload(model_info, instructions, task, seed, pixels_list):
+def build_payload(model_info, task, seed, pixels_list, instructions=INSTRUCTIONS):
     content = [{"type": "text", "text": task.strip()}]
     content += [{"type": "image_url", "image_url": {"url": data_url(encode_png(p))}}
                 for p in pixels_list]
@@ -89,11 +89,11 @@ def build_payload(model_info, instructions, task, seed, pixels_list):
     return payload
 
 
-def write(client, model_info, task, instructions, seed, pixels_list, cache_path=None):
+def write(client, model_info, task, seed, pixels_list, cache_path=None):
     """Returns ``(prompt, info)``. Uses the cache when the same inputs were run before."""
     if not task or not task.strip():
         raise ValueError("Task is empty: describe what you want the prompt for")
-    instructions = instructions if instructions and instructions.strip() else INSTRUCTIONS
+    instructions = INSTRUCTIONS
     hashes = [pixel_hash(p) for p in pixels_list]
     key = cache_key(model_info["id"], instructions, task, seed, hashes)
     cache = load_cache(cache_path)
@@ -103,7 +103,7 @@ def write(client, model_info, task, instructions, seed, pixels_list, cache_path=
     if isinstance(hit, dict) and hit.get("prompt"):
         return hit["prompt"], {**info, "cost_usd": 0.0, "cached": True}
 
-    text, cost = client.chat(build_payload(model_info, instructions, task, seed, pixels_list))
+    text, cost = client.chat(build_payload(model_info, task, seed, pixels_list))
     prompt = clean(text)
     if not prompt:
         raise RuntimeError(f"{model_info['id']} returned no text; try another model")
@@ -151,11 +151,10 @@ class OpenRouterPromptWriter:
                          "What you want, e.g. 'full-body photo of this woman walking "
                          "in a park, same face and dress'."}),
                 "model": (model_choices(make_client(), kind="chat"),),
-                "instructions": ("STRING", {"multiline": True, "default": INSTRUCTIONS}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": SEED_MAX,
                                  "control_after_generate": True, "tooltip":
-                                 "Same seed and inputs: the saved prompt, no new call. "
-                                 "Change it for another variant."}),
+                                 "Randomize: a new prompt every run. Fixed: same task and "
+                                 "images reuse the saved prompt, no new call."}),
             },
             "optional": {
                 "ref_1": ("IMAGE",),
@@ -171,7 +170,7 @@ class OpenRouterPromptWriter:
             return "No OpenRouter models available: set OPENROUTER_API_KEY and restart ComfyUI"
         return True
 
-    def run(self, task, model, instructions, seed,
+    def run(self, task, model, seed,
             ref_1=None, ref_2=None, ref_3=None, ref_4=None):
         from .images import tensor_to_pixels
 
@@ -185,7 +184,7 @@ class OpenRouterPromptWriter:
             if ref is not None:
                 pixels_list.extend(tensor_to_pixels(shrink(ref)))
 
-        prompt, info = write(client, model_info, task, instructions, seed, pixels_list)
+        prompt, info = write(client, model_info, task, seed, pixels_list)
         log.info("[OpenRouter] prompt writer (%s): %s", info["model"],
                  "cached" if info["cached"] else "new")
         ui = {"openrouter": [{"cost_usd": info["cost_usd"], "model": info["model"]}],

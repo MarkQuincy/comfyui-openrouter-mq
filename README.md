@@ -127,11 +127,10 @@ Write what you want in **task** (e.g. "full-body shot of this woman walking in a
 same face and dress"), connect your images to **ref_1** … **ref_4** and wire the
 **prompt** output into Generate or Video. A vision chat model looks at the images and
 writes one prompt of about 60–150 words. The **model** dropdown lists models that accept
-images, cheapest first (favorites on top). **instructions** is the brief the model gets;
-edit it to change how prompts are written. Images are shrunk to 1024 px before sending.
+images, cheapest first (favorites on top). Images are shrunk to 1024 px before sending.
 The written prompt, its cost and your balance show on the node.
-Same task, images, model, instructions and **seed** → the saved prompt is reused, no new
-call (new nodes start with seed control "fixed"). Change the seed for another variant.
+**seed** is "randomize" by default: every Run writes a new prompt. Set it to "fixed" to
+keep the prompt: same task, images, model and seed reuse the saved prompt, no new call.
 Saved prompts live in `user\prompt_cache.json` (newest 500).
 
 ### Speech and video

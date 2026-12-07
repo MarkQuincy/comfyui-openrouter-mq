@@ -237,19 +237,19 @@ A cheap vision chat model looks at up to 4 images and a task and writes one
 medium-length prompt (about 60–150 words) for an image/video model.
 Docs: https://openrouter.ai/docs/api-reference/chat-completion
 - **OpenRouter Prompt Writer** node: `task` (multiline: what you want), widgets `model`,
-  `instructions` (multiline system prompt, pre-filled, editable), `seed` (a new seed =
-  a new variant). Optional `ref_1` … `ref_4` (IMAGE; a batch counts as several).
+  `seed` (ComfyUI default "randomize" = a new prompt each run; "fixed" = cached prompt).
+  The system prompt is built in (`INSTRUCTIONS`), not a widget (owner request). Optional `ref_1` … `ref_4` (IMAGE; a batch counts as several).
   Outputs `prompt` (STRING) + `info`. Nothing is saved as a file.
 - Model list: `GET /models` filtered to `input_modalities` with `image` and
   `output_modalities` with `text`; cache `user/chat_models_cache.json`, refreshed by
   "refresh models". Dropdown: favorites first, then cheapest first
   (`pricing.prompt + pricing.completion`), then id; models with a negative price
   (routers) are left out. Labels as in Generate.
-- Request: `POST /chat/completions`, `messages` = system (`instructions`) + user
+- Request: `POST /chat/completions`, `messages` = system (built-in brief) + user
   (task text, then the images as PNG data URLs, longest side shrunk to 1024 px),
   `max_tokens` 1000, `seed` only if the model lists it. Answer = `choices[0].message.content`
   (stripped, surrounding quotes removed); cost from `usage.cost` if present.
-- Cache `user/prompt_cache.json`: key = sha256 of model, instructions, task, seed and the
+- Cache `user/prompt_cache.json`: key = sha256 of model, brief, task, seed and the
   image pixel hashes. Same inputs → the saved prompt, no call, cost 0 (info says "cached").
   Keeps the newest 500 entries.
 - On the node: last cost + balance (as Generate) and the written prompt text.

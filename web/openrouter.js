@@ -331,10 +331,6 @@ app.registerExtension({
     const onNodeCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const r = onNodeCreated?.apply(this, arguments);
-      // New nodes keep their seed (same inputs = cached prompt, no new call).
-      // A loaded workflow restores its own saved value after this.
-      const control = this.widgets?.find((w) => w.name === "control_after_generate");
-      if (control) control.value = "fixed";
       this.addCustomWidget(writtenPromptWidget(this));
       return r;
     };

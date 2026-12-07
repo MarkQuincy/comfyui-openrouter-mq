@@ -22,7 +22,7 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "Prompt Writer -> cheap image model.\n1. Load your photo.\n2. Write in 'task' what you want made from it.\n3. A cheap vision model looks at the photo and writes a detailed prompt (shown on the node), Generate uses it.\ninstructions empty = the built-in brief; type your own to change the style.\nSeed is 'fixed': Run again reuses the written prompt for free. Change the Writer's seed for a new prompt. Pick cheap models in both dropdowns."
+        "Prompt Writer -> cheap image model.\n1. Load your photo.\n2. Write in 'task' what you want made from it.\n3. A cheap vision model looks at the photo and writes a detailed prompt (shown on the node), Generate uses it.\nSeed is 'randomize': every Run writes a new prompt. Set it to 'fixed' to reuse the last prompt for free. Pick cheap models in both dropdowns."
       ]
     },
     {
@@ -104,7 +104,7 @@
       ],
       "size": [
         400,
-        420
+        300
       ],
       "flags": {},
       "order": 3,
@@ -151,9 +151,8 @@
       "widgets_values": [
         "Full-body photo of this person walking in a sunny park, same face, hair and clothes, natural candid look.",
         "google / gemini-2.5-flash-lite",
-        "",
         0,
-        "fixed"
+        "randomize"
       ]
     },
     {

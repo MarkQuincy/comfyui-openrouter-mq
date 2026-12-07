@@ -65,9 +65,8 @@ class Workflow:
                           outputs=[("audio", "AUDIO"), ("info", "STRING")])
 
     def writer(self, pos, task, model=WRITER_MODEL):
-        # instructions "" = the node's built-in brief (shown in full on a new node)
-        widgets = [task, model, "", 0, "fixed"]
-        return self._node("OpenRouterPromptWriter", pos, (400, 420), widgets,
+        widgets = [task, model, 0, "randomize"]
+        return self._node("OpenRouterPromptWriter", pos, (400, 300), widgets,
                           inputs=[("ref_1", "IMAGE"), ("ref_2", "IMAGE"),
                                   ("ref_3", "IMAGE"), ("ref_4", "IMAGE")],
                           outputs=[("prompt", "STRING"), ("info", "STRING")])
@@ -247,9 +246,8 @@ def prompt_writer():
     w.note((40, 40), "Prompt Writer -> cheap image model.\n1. Load your photo.\n2. Write in "
            "'task' what you want made from it.\n3. A cheap vision model looks at the photo "
            "and writes a detailed prompt (shown on the node), Generate uses it.\n"
-           "instructions empty = the built-in brief; type your own to change the style.\n"
-           "Seed is 'fixed': Run again reuses the written prompt for free. Change the "
-           "Writer's seed for a new prompt. Pick cheap models in both dropdowns.",
+           "Seed is 'randomize': every Run writes a new prompt. Set it to 'fixed' to "
+           "reuse the last prompt for free. Pick cheap models in both dropdowns.",
            size=(440, 240))
     ctx = w.context((40, 320), "ProjectX", "Ivan Petrov")
     ref = w.load_image((40, 460))

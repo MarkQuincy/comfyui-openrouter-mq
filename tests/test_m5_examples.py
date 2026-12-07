@@ -55,11 +55,11 @@ def test_prompt_writer_example(monkeypatch):
     monkeypatch.setattr(model_list, "load_favorites", lambda: [])
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     assert list(w.OpenRouterPromptWriter.INPUT_TYPES()["required"]) == \
-        ["task", "model", "instructions", "seed"]  # + seed control = 5 widgets
+        ["task", "model", "seed"]  # + seed control = 4 widgets
     wf = json.loads((EXAMPLES / "08_prompt_writer.json").read_text(encoding="utf-8"))
     (node,) = [n for n in wf["nodes"] if n["type"] == "OpenRouterPromptWriter"]
-    task, _model, _instructions, seed, control = node["widgets_values"]
-    assert task and isinstance(seed, int) and control == "fixed"
+    task, _model, seed, control = node["widgets_values"]
+    assert task and isinstance(seed, int) and control == "randomize"
     assert node["inputs"][0]["link"] is not None  # ref_1 connected
     assert node["outputs"][0]["links"]  # prompt goes to Generate
 
