@@ -37,7 +37,7 @@ FAKE_SPEECH_MODELS = [{"id": "fake/tts-1", "created": 5}]
 FAKE_CHAT_MODELS = [
     {"id": "fake/vision-pricey", "pricing": {"prompt": "0.00001", "completion": "0.00003"},
      "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
-     "supported_parameters": ["max_tokens", "seed"]},
+     "supported_parameters": ["max_tokens", "seed", "reasoning"]},
     {"id": "fake/vision-cheap", "pricing": {"prompt": "0.0000001", "completion": "0.0000004"},
      "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
      "supported_parameters": ["max_tokens"]},
@@ -62,6 +62,7 @@ class FakeTransport:
         self.key = key or {"limit_remaining": 9.5}
         self.calls = []  # (method, url, headers, payload)
         self.chat_answer = FAKE_CHAT_ANSWER
+        self.chat_finish = "stop"
 
     def __call__(self, method, url, headers, body, timeout):
         payload = json.loads(body) if body else None
@@ -75,7 +76,8 @@ class FakeTransport:
         if url.endswith("/api/v1/models"):
             return 200, {"data": FAKE_CHAT_MODELS}
         if url.endswith("/chat/completions"):
-            return 200, {"choices": [{"message": {"content": self.chat_answer}}],
+            return 200, {"choices": [{"message": {"content": self.chat_answer},
+                                      "finish_reason": self.chat_finish}],
                          "usage": {"cost": 0.0002}}
         if url.endswith("/audio/speech"):
             return 200, FAKE_MP3 if payload["response_format"] == "mp3" else b"\x01\x00" * 4

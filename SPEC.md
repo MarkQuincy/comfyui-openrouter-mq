@@ -247,7 +247,9 @@ Docs: https://openrouter.ai/docs/api-reference/chat-completion
   (routers) are left out. Labels as in Generate.
 - Request: `POST /chat/completions`, `messages` = system (built-in brief) + user
   (task text, then the images as PNG data URLs, longest side shrunk to 1024 px),
-  `max_tokens` 1000, `seed` only if the model lists it. Answer = `choices[0].message.content`
+  `max_tokens` 4000 (thinking counts against it), `seed` only if the model lists it,
+  `reasoning` = `{effort: low, exclude: true}` only if the model lists `reasoning`.
+  Empty answer with `finish_reason` "length" → error naming thinking as the cause. Answer = `choices[0].message.content`
   (stripped, surrounding quotes removed); cost from `usage.cost` if present.
 - Cache `user/prompt_cache.json`: key = sha256 of model, brief, task, seed and the
   image pixel hashes. Same inputs → the saved prompt, no call, cost 0 (info says "cached").

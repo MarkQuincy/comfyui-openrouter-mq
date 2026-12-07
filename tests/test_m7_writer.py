@@ -44,6 +44,7 @@ def test_request_shape_and_answer(cache):
     (_, url, _, payload), = chat_posts(fake)
     assert payload["model"] == "fake/vision-pricey"
     assert payload["seed"] == 7  # model lists seed
+    assert payload["reasoning"] == {"effort": "low", "exclude": True}  # lists reasoning
     assert payload["max_tokens"] == w.MAX_TOKENS
     system, user = payload["messages"]
     assert system == {"role": "system", "content": w.INSTRUCTIONS}
@@ -55,7 +56,7 @@ def test_seed_not_sent_when_unsupported(cache):
     fake = FakeTransport()
     w.write(client_with(fake), CHEAP, TASK, 3, [], cache)
     (_, _, _, payload), = chat_posts(fake)
-    assert "seed" not in payload
+    assert "seed" not in payload and "reasoning" not in payload
     assert payload["messages"][1]["content"] == [{"type": "text", "text": TASK}]
 
 
@@ -86,6 +87,9 @@ def test_empty_task_and_empty_answer_are_errors(cache):
         w.write(client_with(fake), PRICEY, "  ", 1, [IMG], cache)
     fake.chat_answer = "   "
     with pytest.raises(RuntimeError, match="no text"):
+        w.write(client_with(fake), PRICEY, TASK, 1, [IMG], cache)
+    fake.chat_finish = "length"  # a thinking model used up max_tokens
+    with pytest.raises(RuntimeError, match="thinking"):
         w.write(client_with(fake), PRICEY, TASK, 1, [IMG], cache)
     assert w.load_cache(cache) == {}  # nothing cached for a failed run
 

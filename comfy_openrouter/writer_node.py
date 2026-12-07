@@ -21,7 +21,10 @@ log = logging.getLogger("comfyui-openrouter")
 CACHE_FILE = model_list.USER_DIR / "prompt_cache.json"
 CACHE_MAX = 500
 MAX_SIDE = 1024  # images are shrunk to this before sending (fewer tokens, lower cost)
-MAX_TOKENS = 1000
+# Room for "thinking" models: their reasoning counts against this limit. Only the
+# tokens actually used are billed.
+MAX_TOKENS = 4000
+REASONING = {"effort": "low", "exclude": True}  # sent only to models that list "reasoning"
 
 INSTRUCTIONS = """\
 You write prompts for AI image and video generation models.
@@ -84,8 +87,11 @@ def build_payload(model_info, task, seed, pixels_list, instructions=INSTRUCTIONS
                      {"role": "user", "content": content}],
         "max_tokens": MAX_TOKENS,
     }
-    if "seed" in supported_params(model_info):
+    supported = supported_params(model_info)
+    if "seed" in supported:
         payload["seed"] = seed
+    if "reasoning" in supported:  # keep thinking short so the answer fits
+        payload["reasoning"] = dict(REASONING)
     return payload
 
 
@@ -103,10 +109,14 @@ def write(client, model_info, task, seed, pixels_list, cache_path=None):
     if isinstance(hit, dict) and hit.get("prompt"):
         return hit["prompt"], {**info, "cost_usd": 0.0, "cached": True}
 
-    text, cost = client.chat(build_payload(model_info, task, seed, pixels_list))
+    text, cost, finish = client.chat(build_payload(model_info, task, seed, pixels_list))
     prompt = clean(text)
     if not prompt:
-        raise RuntimeError(f"{model_info['id']} returned no text; try another model")
+        if finish == "length":
+            raise RuntimeError(f"{model_info['id']} used all {MAX_TOKENS} tokens (probably on "
+                               f"thinking) and wrote no prompt; try a non-thinking model")
+        raise RuntimeError(f"{model_info['id']} returned no text "
+                           f"(finish: {finish or 'unknown'}); try another model")
     cache[key] = {"prompt": prompt, "model": model_info["id"], "cost_usd": cost,
                   "at": time.time()}
     save_cache(cache, cache_path)

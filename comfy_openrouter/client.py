@@ -201,15 +201,17 @@ class OpenRouterClient:
         return (self._request("GET", "/models") or {}).get("data") or []
 
     def chat(self, payload):
-        """``POST /chat/completions``. Returns ``(text, cost)``."""
+        """``POST /chat/completions``. Returns ``(text, cost, finish_reason)``."""
         data = self._request("POST", "/chat/completions", payload) or {}
         try:
-            text = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            text = choice["message"]["content"]
         except (KeyError, IndexError, TypeError):
-            text = None
+            choice, text = {}, None
         if isinstance(text, list):  # some providers return content parts
             text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
-        return (text or "").strip(), (data.get("usage") or {}).get("cost")
+        finish = choice.get("finish_reason") if isinstance(choice, dict) else None
+        return (text or "").strip(), (data.get("usage") or {}).get("cost"), finish
 
     def speech(self, payload):
         """``POST /audio/speech``; returns the raw audio bytes."""
